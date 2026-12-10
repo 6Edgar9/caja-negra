@@ -1,0 +1,19 @@
+# Node / Frontend
+node_modules/
+dist/
+*.local
+
+# Rust / Tauri
+src-tauri/target/
+src-tauri/gen/
+
+# SQLite local DB
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
