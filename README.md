@@ -65,9 +65,20 @@ caja-negra/
    ```
 
 ## Notas sobre colectores por SO
-El daemon ejecuta un ciclo periódico ligero al iniciar y cada 5 minutos:
-- **Boot (`sysinfo`):** detecta la marca de arranque actual en Windows, macOS y Linux.
-- **Batería:** PowerShell/WMI en Windows, `/sys/class/power_supply` en Linux, `pmset` en macOS.
-- **Instalaciones y crashes:** adaptadores base preparados para cada SO.
+El daemon ejecuta dos bucles ligeros independientes:
+- **Eventos del sistema (cada 60 s):** `installs`, `boot`, `crashes` y `battery`.
+- **Recursos (cada 10 s):** CPU %, RAM usada y temperatura máxima vía `sysinfo`. Solo guarda eventos `resource_spike` cuando se supera el umbral configurable (85% CPU, 85% RAM o 85 °C por defecto).
 
-Si un comando nativo no existe o requiere privilegios adicionales, el colector omite el evento sin interrumpir la aplicación.
+En macOS y Linux los adaptadores de `installs`, `boot` y `crashes` mantienen stubs seguros (`Ok(vec![])`) mientras se implementan sus adaptadores nativos.
+
+## Eventos capturados en Windows
+
+| Tipo (`type`) | Severidad | Origen (`source`) | Fuente real en Windows | Campos principales del `payload_json` |
+| --- | --- | --- | --- | --- |
+| `install` | `info` | `windows_registry` | `HKLM\...\Uninstall` (64/32 bits) y `HKCU\...\Uninstall` | `name`, `version`, `install_date`, `publisher` (deduplicado por `(name, version)`) |
+| `boot` | `info` | `windows_event_log` | `System` EventID `6005` (EventLog iniciado) | `event_id`, `provider`, `summary` |
+| `shutdown` | `info` | `windows_event_log` | `System` EventID `6006` (apagado limpio) | `event_id`, `provider`, `summary` |
+| `crash_boot` | `error` / `critical` | `windows_event_log` | `System` EventID `6008` (cierre inesperado) y `41` (Kernel-Power) | `event_id`, `provider`, `summary` |
+| `crash` | `error` / `warning` | `windows_event_log` | `Application` EventID `1000` (Application Error) y `1001` (WER) | `event_id`, `provider`, `app`, `module`, `message` |
+| `battery` | `info` / `warning` | `windows_wmi` | `Win32_Battery` vía PowerShell | `percent`, `status_code`, `state` |
+| `resource_spike` | `warning` / `error` | `sysinfo` | Muestreo cada 10 s con `sysinfo` (solo si supera umbral) | `cpu_percent`, `memory_percent`, `memory_used_gb`, `memory_total_gb`, `max_temperature_c`, `triggers` |

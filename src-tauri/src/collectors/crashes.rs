@@ -8,7 +8,14 @@ impl EventCollector for CrashesCollector {
         "crashes"
     }
 
-    fn collect(&self) -> AppResult<Vec<Event>> {
-        Ok(vec![])
+    fn poll(&self) -> AppResult<Vec<Event>> {
+        #[cfg(target_os = "windows")]
+        {
+            crate::collectors::windows::crashes::collect_crash_events()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            Ok(vec![])
+        }
     }
 }

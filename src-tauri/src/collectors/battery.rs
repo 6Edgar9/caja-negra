@@ -11,7 +11,7 @@ impl EventCollector for BatteryCollector {
         "battery"
     }
 
-    fn collect(&self) -> AppResult<Vec<Event>> {
+    fn poll(&self) -> AppResult<Vec<Event>> {
         Ok(read_battery_events())
     }
 }

@@ -10,8 +10,10 @@ use tauri::Manager;
 
 use crate::db::Database;
 
-/// Intervalo de muestreo del daemon ligero (5 minutos).
-const COLLECTION_INTERVAL: Duration = Duration::from_secs(300);
+/// Intervalo de muestreo para eventos del sistema (installs, boot, crashes, battery).
+const EVENTS_INTERVAL: Duration = Duration::from_secs(60);
+/// Intervalo de muestreo para picos de recursos (CPU, RAM, temperatura).
+const RESOURCES_INTERVAL: Duration = Duration::from_secs(10);
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -21,7 +23,7 @@ pub fn run() {
             let db_path = app_dir.join("caja_negra.sqlite3");
             let db = Database::open(&db_path)?;
 
-            collectors::start_background_daemon(db.clone(), COLLECTION_INTERVAL);
+            collectors::start_background_daemon(db.clone(), EVENTS_INTERVAL, RESOURCES_INTERVAL);
             app.manage(db);
             Ok(())
         })

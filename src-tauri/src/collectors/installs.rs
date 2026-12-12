@@ -8,7 +8,14 @@ impl EventCollector for InstallsCollector {
         "installs"
     }
 
-    fn collect(&self) -> AppResult<Vec<Event>> {
-        Ok(vec![])
+    fn poll(&self) -> AppResult<Vec<Event>> {
+        #[cfg(target_os = "windows")]
+        {
+            crate::collectors::windows::installs::collect_installs()
+        }
+        #[cfg(not(target_os = "windows"))]
+        {
+            Ok(vec![])
+        }
     }
 }
