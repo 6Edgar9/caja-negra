@@ -1,5 +1,6 @@
 pub mod collectors;
 mod commands;
+pub mod correlate;
 pub mod db;
 pub mod models;
 pub mod report;
@@ -31,6 +32,8 @@ pub fn run() {
             commands::get_events,
             commands::export_markdown_report,
             commands::run_collection_now,
+            commands::get_findings,
+            commands::run_correlation,
         ])
         .run(tauri::generate_context!())
         .expect("error al ejecutar Caja Negra");

@@ -68,3 +68,17 @@ pub struct CollectionSummary {
     pub errors: Vec<String>,
     pub ran_at: String,
 }
+
+/// Hallazgo generado por el motor de correlación en lenguaje natural.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Finding {
+    pub id: Option<i64>,
+    pub rule_id: String,
+    /// Uno de: `info`, `warn`, `high`.
+    pub severity: String,
+    pub title: String,
+    pub explanation: String,
+    pub evidence_event_ids: Vec<i64>,
+    pub window_start: String,
+    pub window_end: String,
+}

@@ -1,0 +1,16 @@
+id: crashes_after_install
+severity: high
+title: "Crashes repetidos tras una instalación reciente"
+description: |
+  Detecta 2 o más crashes de aplicaciones ocurridos en los 2 días posteriores
+  a una instalación de software.
+when:
+  - type: install
+    within_days: 2
+  - type: crash
+    min_count: 2
+    window_days: 2
+evidence: [install, crash]
+explanation_template: |
+  El {{date}} instalaste {{app_name}} y en los {{window_days}} días siguientes
+  se registraron {{count}} crashes de aplicaciones.

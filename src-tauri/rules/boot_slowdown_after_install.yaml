@@ -1,0 +1,17 @@
+id: boot_slowdown_after_install
+severity: warn
+title: "El arranque se volvió más lento tras una instalación"
+description: |
+  Detecta si el tiempo de arranque aumentó ≥20% en los 3 días posteriores
+  a una instalación de software.
+when:
+  - type: install
+    within_days: 3
+  - type: boot
+    compare_metric: boot_duration_seconds
+    increase_percent: 20
+    window_days: 7
+evidence: [install, boot]
+explanation_template: |
+  El {{date}} instalaste {{app_name}}. Desde entonces el arranque pasó de
+  {{before_seconds}}s a {{after_seconds}}s ({{increase_percent}}%).

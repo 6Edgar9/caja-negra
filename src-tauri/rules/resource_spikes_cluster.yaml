@@ -1,0 +1,13 @@
+id: resource_spikes_cluster
+severity: warn
+title: "Concentración de picos de CPU, RAM o temperatura"
+description: |
+  Detecta cuando se registran al menos 3 picos de recursos en una ventana de 1 día.
+when:
+  - type: resource_spike
+    min_count: 3
+    window_days: 1
+evidence: [resource_spike]
+explanation_template: |
+  Se detectaron {{count}} picos de recursos en {{window_days}} día(s), lo que
+  puede explicar episodios de lentitud o ventilación elevada.
