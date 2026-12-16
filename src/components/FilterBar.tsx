@@ -9,9 +9,12 @@ interface FilterBarProps {
 const EVENT_TYPES: { value: EventType | "all"; label: string }[] = [
   { value: "all", label: "Todos" },
   { value: "boot", label: "Arranque" },
+  { value: "shutdown", label: "Apagado" },
+  { value: "crash_boot", label: "Reinicio inesperado" },
   { value: "battery", label: "Batería" },
   { value: "install", label: "Instalaciones" },
   { value: "crash", label: "Crashes" },
+  { value: "resource_spike", label: "Picos de recursos" },
 ];
 
 export function FilterBar({ filter, onChange, onReset }: FilterBarProps) {

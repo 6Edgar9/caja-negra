@@ -82,3 +82,9 @@ En macOS y Linux los adaptadores de `installs`, `boot` y `crashes` mantienen stu
 | `crash` | `error` / `warning` | `windows_event_log` | `Application` EventID `1000` (Application Error) y `1001` (WER) | `event_id`, `provider`, `app`, `module`, `message` |
 | `battery` | `info` / `warning` | `windows_wmi` | `Win32_Battery` vía PowerShell | `percent`, `status_code`, `state` |
 | `resource_spike` | `warning` / `error` | `sysinfo` | Muestreo cada 10 s con `sysinfo` (solo si supera umbral) | `cpu_percent`, `memory_percent`, `memory_used_gb`, `memory_total_gb`, `max_temperature_c`, `triggers` |
+
+## Hallazgos
+La vista principal muestra un layout de dos columnas en escritorio (**Hallazgos** a la izquierda y **Línea de tiempo** a la derecha; apilado en móvil):
+- Las tarjetas de hallazgos se ordenan por severidad (`High` → `Warn` → `Info`) y luego por fecha descendente (`window_end`).
+- Pulsa **Recalcular** para ejecutar las reglas YAML de correlación (`src-tauri/rules/` + reglas del usuario) y refrescar la lista.
+- **Flujo clic en tarjeta → resalta eventos:** al hacer clic (o presionar `Enter`) en un hallazgo, la línea de tiempo resalta con borde ámbar sus eventos de evidencia y hace scroll automático al primero. Haz clic en el fondo de la timeline o pulsa `Escape` para limpiar la selección.

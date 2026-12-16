@@ -50,4 +50,23 @@ describe("Timeline", () => {
 
     expect(screen.getByText("No hay eventos para mostrar")).toBeInTheDocument();
   });
+
+  it("resalta únicamente los eventos incluidos en highlightedEventIds", () => {
+    const { container } = render(
+      <Timeline events={MOCK_EVENTS} highlightedEventIds={new Set([1, 3])} />,
+    );
+
+    const highlighted = container.querySelectorAll('li[data-highlighted="true"]');
+    expect(highlighted).toHaveLength(2);
+
+    const item1 = container.querySelector('li[data-event-id="1"]');
+    const item2 = container.querySelector('li[data-event-id="2"]');
+    const item3 = container.querySelector('li[data-event-id="3"]');
+
+    expect(item1).toHaveAttribute("data-highlighted", "true");
+    expect(item2).toHaveAttribute("data-highlighted", "false");
+    expect(item3).toHaveAttribute("data-highlighted", "true");
+    expect(item1?.querySelector("article")).toHaveClass("border-amber-400");
+    expect(item2?.querySelector("article")).not.toHaveClass("border-amber-400");
+  });
 });

@@ -1,18 +1,29 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import { FilterBar } from "./components/FilterBar";
+import { FindingsPanel } from "./components/FindingsPanel";
 import { ReportPreview } from "./components/ReportPreview";
 import { Timeline } from "./components/Timeline";
-import { exportMarkdownReport, getEvents, runCollectionNow } from "./services/tauri";
-import type { EventFilter, SystemEvent } from "./types/events";
+import {
+  exportMarkdownReport,
+  getEvents,
+  getFindings,
+  runCollectionNow,
+  runCorrelationNow,
+} from "./services/tauri";
+import type { EventFilter, Finding, SystemEvent } from "./types/events";
 
 const EMPTY_FILTER: EventFilter = { type: "all" };
 
 export default function App() {
   const [filter, setFilter] = useState<EventFilter>(EMPTY_FILTER);
   const [events, setEvents] = useState<SystemEvent[]>([]);
+  const [findings, setFindings] = useState<Finding[]>([]);
+  const [selectedFindingId, setSelectedFindingId] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
+  const [findingsLoading, setFindingsLoading] = useState(true);
   const [collecting, setCollecting] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [reportMarkdown, setReportMarkdown] = useState<string | null>(null);
@@ -30,9 +41,46 @@ export default function App() {
     }
   }, []);
 
+  const loadFindings = useCallback(async () => {
+    setFindingsLoading(true);
+    try {
+      const data = await getFindings();
+      setFindings(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setFindingsLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
     void loadEvents(filter);
   }, [filter, loadEvents]);
+
+  useEffect(() => {
+    void loadFindings();
+  }, [loadFindings]);
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSelectedFindingId(null);
+      }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+
+  const highlightedEventIds = useMemo(() => {
+    if (selectedFindingId === null) {
+      return undefined;
+    }
+    const selected = findings.find((f) => f.id === selectedFindingId);
+    if (!selected || selected.evidence_event_ids.length === 0) {
+      return undefined;
+    }
+    return new Set(selected.evidence_event_ids);
+  }, [findings, selectedFindingId]);
 
   async function handleCollectNow() {
     setCollecting(true);
@@ -49,6 +97,21 @@ export default function App() {
     }
   }
 
+  async function handleRecalculateFindings() {
+    setRecalculating(true);
+    setError(null);
+    setStatusMessage(null);
+    try {
+      const updated = await runCorrelationNow(filter);
+      setFindings(updated);
+      setStatusMessage(`Correlación completada: ${updated.length} hallazgo(s).`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setRecalculating(false);
+    }
+  }
+
   async function handleExportMarkdown() {
     setError(null);
     try {
@@ -59,9 +122,13 @@ export default function App() {
     }
   }
 
+  function handleSelectFinding(finding: Finding) {
+    setSelectedFindingId((prev) => (prev === finding.id ? null : finding.id));
+  }
+
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
-      <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
+      <main className="mx-auto max-w-6xl space-y-6 px-6 py-8">
         <header className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-white">Caja Negra</h1>
@@ -110,7 +177,23 @@ export default function App() {
           </div>
         )}
 
-        <Timeline events={events} loading={loading} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
+          <FindingsPanel
+            findings={findings}
+            selectedFindingId={selectedFindingId}
+            loading={findingsLoading}
+            recalculating={recalculating}
+            onSelectFinding={handleSelectFinding}
+            onRecalculate={handleRecalculateFindings}
+          />
+
+          <Timeline
+            events={events}
+            loading={loading}
+            highlightedEventIds={highlightedEventIds}
+            onClearHighlight={() => setSelectedFindingId(null)}
+          />
+        </div>
       </main>
 
       {reportMarkdown !== null && (
