@@ -45,3 +45,29 @@ npm run tauri dev    # Arranca frontend + backend Tauri en modo desarrollo
 npm run tauri build  # Compila el ejecutable/instalador nativo
 ```
 *(Requiere `@tauri-apps/cli` instalado local o globalmente con `npm install -g @tauri-apps/cli`.)*
+
+## Deuda técnica conocida (no "arreglar" sin discusión)
+
+### Polling vs event-driven
+Los colectores `boot`, `installs` y `crashes` en Windows hacen polling cada 60 s. No es event-driven real. Es aceptable para el MVP porque:
+- `installs` son raros y el polling no pierde eventos,
+- `crashes` consecutivos de la misma app sí pueden perderse si el log rota entre polls. Documentado, no bloqueante.
+
+No migrar a WMI subscriptions / ETW sin un benchmark que demuestre que el polling actual pierde eventos en uso real.
+
+### Cooldown de `resource_spike`
+`resources.rs` emite un evento cada vez que un umbral se supera. Si la CPU está al 95% durante 5 min, salen ~30 eventos seguidos. **Falta un cooldown de ~2 min por tipo de spike.** No es un bug, es ruido conocido; se corrige en la iteración de pulido de UX, no antes de tener UI de hallazgos.
+
+### Temperatura en Windows
+`sysinfo` devuelve `None` o valores fijos en muchas laptops porque el driver WMI no expone sensores. El umbral de 85 °C puede no dispararse nunca. La temperatura es **best-effort**: si es `None` pero CPU/RAM superan umbral, el evento se emite igualmente. No intentar leer sensores con WMI raw ni crates externos sin justificarlo.
+
+### Frontend sin estado global
+`App.tsx` maneja estado local. Si la UI de hallazgos crece, evaluar Zustand o Context antes de meter prop drilling. No introducir Redux.
+
+### Sin red, sin telemetría, sin LLM
+Restricción dura del proyecto. Cualquier PR que añada una dependencia de red debe justificarse explícitamente en el PR.
+
+### Regla `boot_slowdown_after_install` sin datos
+`windows/boot.rs` emite `event_id`, `provider` y `summary` pero **no** `boot_duration_seconds`.
+La regla `boot_slowdown_after_install` no puede dispararse con eventos reales hasta que se capture la duración del arranque (candidato: EventID 100 de `Diagnostics-Performance`).
+No borrar la regla; es el caso de uso de referencia para cuando llegue el colector.
