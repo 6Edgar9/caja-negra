@@ -2,6 +2,10 @@
 name = "caja-negra"
 version = "0.1.0"
 description = "Línea de tiempo local-first para diagnosticar el historial de una laptop"
+authors = ["Caja Negra Contributors"]
+license = "MIT"
+repository = "https://github.com/6Edgar9/caja-negra"
+readme = "../README.md"
 edition = "2021"
 
 [lib]

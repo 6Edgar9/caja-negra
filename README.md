@@ -1,8 +1,37 @@
 # Caja Negra (MVP)
 
+[![Release Windows](https://github.com/6Edgar9/caja-negra/actions/workflows/release.yml/badge.svg)](https://github.com/6Edgar9/caja-negra/actions/workflows/release.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Version](https://img.shields.io/badge/version-0.1.0-indigo.svg)](CHANGELOG.md)
+
 Aplicación de escritorio **local-first** (Tauri 2 + Rust + SQLite) que registra una línea de tiempo de eventos básicos de una laptop (arranques, batería, instalaciones y crashes) y permite exportarlos como informe en Markdown.
 
 > **100% offline:** sin dependencias de red, sin telemetría y sin sincronización externa.
+
+## Instalación
+
+### Opción A: Descargar instalador (Windows)
+1. Cuando se publique un release, descarga el archivo `.msi` o `-setup.exe` (NSIS) desde la página de [GitHub Releases](https://github.com/6Edgar9/caja-negra/releases).
+2. El instalador NSIS instala en modo **usuario actual (`currentUser`)**, por lo que no requiere permisos de administrador.
+
+> **Aviso sobre Windows SmartScreen:** En la versión `0.1.0` los instaladores aún **no tienen firma de código** (code signing). Es normal que Windows muestre una advertencia de SmartScreen al abrirlos; puedes continuar con *«Más información» → «Ejecutar de todas formas»* o compilar directamente desde el código fuente.
+
+### Opción B: Compilar desde fuente
+```bash
+git clone https://github.com/6Edgar9/caja-negra.git
+cd caja-negra
+npm install
+npm run tauri build
+```
+Los instaladores generados aparecerán en:
+- `src-tauri/target/release/bundle/msi/` (`.msi`)
+- `src-tauri/target/release/bundle/nsis/` (`.exe`)
+
+## Primeros pasos
+1. La primera vez que abres **Caja Negra**, se crea una base de datos SQLite local vacía en `%APPDATA%\com.cajanegra.app\caja_negra.sqlite3` (en Windows).
+2. Deja la app abierta unos minutos o pulsa **Capturar ahora** para ejecutar la primera lectura de instalaciones, arranques, crashes y batería.
+3. Usa tu laptop con normalidad: el muestreo de recursos corre cada 10 s y los eventos de sistema cada 60 s.
+4. Pulsa **Recalcular** en el panel de **Hallazgos** para ejecutar las reglas YAML de correlación sobre tus eventos capturados.
 
 ## Stack
 - **Shell de escritorio:** Tauri 2
