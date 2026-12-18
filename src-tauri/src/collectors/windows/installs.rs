@@ -1,10 +1,13 @@
 use std::collections::HashSet;
 
-use chrono::Utc;
 use serde::Deserialize;
 use serde_json::json;
 
 use crate::models::{AppError, AppResult, Event};
+
+/// Timestamp determinístico para instalaciones sin `InstallDate` en el Registro,
+/// evitando duplicados en SQLite en cada ciclo de polling.
+const UNKNOWN_INSTALL_TIMESTAMP: &str = "1970-01-01T00:00:00Z";
 
 #[derive(Debug, Deserialize)]
 struct RegistryInstallEntry {
@@ -56,7 +59,6 @@ pub fn parse_installs_json(raw: &str) -> AppResult<Vec<Event>> {
     let entries = parse_object_or_array::<RegistryInstallEntry>(trimmed)?;
     let mut seen: HashSet<(String, String)> = HashSet::new();
     let mut events = Vec::new();
-    let fallback_ts = Utc::now().to_rfc3339();
 
     for entry in entries {
         let Some(name) = entry.display_name.map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
@@ -82,9 +84,10 @@ pub fn parse_installs_json(raw: &str) -> AppResult<Vec<Event>> {
             .install_date
             .map(|s| s.trim().to_string())
             .unwrap_or_default();
-        let timestamp = normalize_install_date(&raw_date).unwrap_or_else(|| fallback_ts.clone());
+        let timestamp =
+            normalize_install_date(&raw_date).unwrap_or_else(|| UNKNOWN_INSTALL_TIMESTAMP.into());
 
-        let summary = if version.is_empty() {
+        let summary = if version.is_empty() || name.ends_with(&version) {
             format!("Instalado: {name}")
         } else {
             format!("Instalado: {name} {version}")
@@ -154,5 +157,22 @@ mod tests {
 
         let stored = db.list_events(&EventFilter::default()).expect("list");
         assert_eq!(stored.len(), 2);
+    }
+
+    #[test]
+    fn installs_without_date_use_deterministic_timestamp_and_do_not_duplicate_across_polls() {
+        let sample = r#"[
+            {"DisplayName":"StarUML 7.0.0","DisplayVersion":"7.0.0","InstallDate":"","Publisher":"MKLabs"}
+        ]"#;
+
+        let first = parse_installs_json(sample).expect("first parse");
+        let second = parse_installs_json(sample).expect("second parse");
+        assert_eq!(first[0].timestamp, UNKNOWN_INSTALL_TIMESTAMP);
+        assert!(first[0].payload_json.contains("Instalado: StarUML 7.0.0"));
+        assert!(!first[0].payload_json.contains("7.0.0 7.0.0"));
+
+        let db = Database::open_in_memory().expect("open db");
+        assert_eq!(db.insert_events(&first).expect("first insert"), 1);
+        assert_eq!(db.insert_events(&second).expect("second insert"), 0);
     }
 }

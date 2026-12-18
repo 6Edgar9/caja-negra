@@ -21,8 +21,7 @@ pub fn collect_boot_events() -> AppResult<Vec<Event>> {
     use crate::collectors::windows::run_powershell;
 
     let script = r#"
-$events = Get-WinEvent -LogName System -MaxEvents 50 -ErrorAction SilentlyContinue |
-  Where-Object { $_.Id -in 6005, 6006, 6008, 41 } |
+$events = Get-WinEvent -FilterHashtable @{ LogName='System'; Id=6005,6006,6008,41 } -MaxEvents 50 -ErrorAction SilentlyContinue |
   ForEach-Object {
     [PSCustomObject]@{
       Id = $_.Id

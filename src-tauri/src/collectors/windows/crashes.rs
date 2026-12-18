@@ -72,11 +72,22 @@ pub fn parse_crashes_json(raw: &str) -> AppResult<Vec<Event>> {
         if entry.id != 1000 && entry.id != 1001 {
             continue;
         }
-        let app = entry
+        let detail: String = entry
+            .message
+            .unwrap_or_default()
+            .chars()
+            .take(200)
+            .collect();
+        let is_live_kernel = entry.id == 1001 && detail.contains("LiveKernelEvent");
+        let raw_app = entry
             .app_name
             .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "desconocida".into());
+            .filter(|s| !s.is_empty());
+        let app = if is_live_kernel {
+            "Windows Kernel (LiveKernelEvent)".into()
+        } else {
+            raw_app.clone().unwrap_or_else(|| "desconocida".into())
+        };
         let module = entry
             .module_name
             .map(|s| s.trim().to_string())
@@ -84,17 +95,16 @@ pub fn parse_crashes_json(raw: &str) -> AppResult<Vec<Event>> {
             .unwrap_or_else(|| "desconocido".into());
         let provider = entry.provider_name.unwrap_or_else(|| "Application Error".into());
         let severity = if entry.id == 1000 { "error" } else { "warning" };
-        let summary = if module == "desconocido" {
+        let summary = if is_live_kernel {
+            match raw_app {
+                Some(code) => format!("LiveKernelEvent (código {code})"),
+                None => "LiveKernelEvent detectado".into(),
+            }
+        } else if module == "desconocido" {
             format!("Crash en {app} (EventID {})", entry.id)
         } else {
             format!("Crash en {app} · módulo {module} (EventID {})", entry.id)
         };
-        let detail: String = entry
-            .message
-            .unwrap_or_default()
-            .chars()
-            .take(200)
-            .collect();
 
         let payload = json!({
             "summary": summary,
@@ -171,5 +181,22 @@ mod tests {
             })
             .expect("list crashes");
         assert_eq!(stored.len(), 2);
+    }
+
+    #[test]
+    fn formats_live_kernel_event_summary_clearly() {
+        let sample = r#"{
+            "Id":1001,
+            "TimeCreated":"2026-12-20T01:42:01Z",
+            "ProviderName":"Windows Error Reporting",
+            "AppName":"15e",
+            "ModuleName":"",
+            "Message":"Depósito con errores , tipo 0 Nombre de evento: LiveKernelEvent"
+        }"#;
+
+        let events = parse_crashes_json(sample).expect("parse live kernel event");
+        assert_eq!(events.len(), 1);
+        assert!(events[0].payload_json.contains("LiveKernelEvent (código 15e)"));
+        assert!(events[0].payload_json.contains("Windows Kernel (LiveKernelEvent)"));
     }
 }
