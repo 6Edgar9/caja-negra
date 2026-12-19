@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { getFindings } from "./services/tauri";
 import type { Finding, SystemEvent } from "./types/events";
 
 const MOCK_EVENTS: SystemEvent[] = [
@@ -43,6 +44,21 @@ const MOCK_FINDINGS: Finding[] = [
   },
 ];
 
+let correlationListener: (() => void) | null = null;
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(async (eventName: string, cb: () => void) => {
+    if (eventName === "correlation-finished") {
+      correlationListener = cb;
+    }
+    return () => {
+      if (correlationListener === cb) {
+        correlationListener = null;
+      }
+    };
+  }),
+}));
+
 vi.mock("./services/tauri", () => ({
   getEvents: vi.fn(async () => MOCK_EVENTS),
   getFindings: vi.fn(async () => MOCK_FINDINGS),
@@ -52,6 +68,11 @@ vi.mock("./services/tauri", () => ({
 }));
 
 describe("App integration (Hallazgos → Timeline)", () => {
+  beforeEach(() => {
+    correlationListener = null;
+    vi.clearAllMocks();
+  });
+
   it("al hacer clic en una tarjeta resalta sus eventos de evidencia y Escape limpia la selección", async () => {
     const { container } = render(<App />);
 
@@ -79,5 +100,22 @@ describe("App integration (Hallazgos → Timeline)", () => {
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(container.querySelectorAll('li[data-highlighted="true"]')).toHaveLength(0);
+  });
+
+  it("llama a getFindings al montar y recarga al recibir correlation-finished", async () => {
+    render(<App />);
+
+    await waitFor(() => {
+      expect(getFindings).toHaveBeenCalledTimes(1);
+      expect(correlationListener).not.toBeNull();
+    });
+
+    await act(async () => {
+      correlationListener?.();
+    });
+
+    await waitFor(() => {
+      expect(getFindings).toHaveBeenCalledTimes(2);
+    });
   });
 });

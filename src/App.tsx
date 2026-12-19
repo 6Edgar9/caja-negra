@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { FileText, RefreshCw, ShieldCheck } from "lucide-react";
 import { FilterBar } from "./components/FilterBar";
 import { FindingsPanel } from "./components/FindingsPanel";
@@ -59,6 +60,30 @@ export default function App() {
 
   useEffect(() => {
     void loadFindings();
+  }, [loadFindings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | undefined;
+
+    listen("correlation-finished", () => {
+      void loadFindings();
+    })
+      .then((fn) => {
+        if (cancelled) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
+      })
+      .catch(() => {
+        // Fuera del runtime de Tauri (p. ej. previews web) no hay listener disponible.
+      });
+
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   }, [loadFindings]);
 
   useEffect(() => {

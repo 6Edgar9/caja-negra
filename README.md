@@ -31,7 +31,13 @@ Los instaladores generados aparecerán en:
 1. La primera vez que abres **Caja Negra**, se crea una base de datos SQLite local vacía en `%APPDATA%\com.cajanegra.app\caja_negra.sqlite3` (en Windows).
 2. Deja la app abierta unos minutos o pulsa **Capturar ahora** para ejecutar la primera lectura de instalaciones, arranques, crashes y batería.
 3. Usa tu laptop con normalidad: el muestreo de recursos corre cada 10 s y los eventos de sistema cada 60 s.
-4. Pulsa **Recalcular** en el panel de **Hallazgos** para ejecutar las reglas YAML de correlación sobre tus eventos capturados.
+4. Al abrir la app se ejecuta una pasada automática de correlación con los eventos guardados; también puedes pulsar **Recalcular** en el panel de **Hallazgos** para volver a evaluar las reglas YAML.
+
+## Limitaciones actuales (v0.1.0)
+- **Solo captura mientras la app está abierta:** en `v0.1.0` no hay inicio automático (*autostart*) ni icono en la bandeja del sistema (*tray*). Ambos están previstos para `v0.2.0`.
+- **Correlación al abrir y bajo demanda:** al iniciar la app se ejecuta automáticamente una pasada de correlación en un hilo separado y los hallazgos se refrescan al finalizar. También puedes pulsar **Recalcular** cuando quieras.
+- **Métricas de arranque en Windows:** la regla `boot_slowdown_after_install` requiere `boot_duration_seconds`, dato que aún no se captura en `v0.1.0` (solo se registran eventos `6005`/`6006`/`6008`/`41`).
+- **Temperatura *best-effort*:** en algunas laptops Windows no expone sensores vía `sysinfo`; los picos de CPU/RAM se siguen registrando aunque la temperatura no esté disponible.
 
 ## Stack
 - **Shell de escritorio:** Tauri 2
@@ -54,7 +60,7 @@ caja-negra/
         ├── report/            # Generación de informe Markdown
         ├── commands.rs        # Comandos IPC expuestos al frontend
         ├── models.rs          # Estructuras de datos compartidas
-        └── lib.rs             # Inicialización y daemon ligero en segundo plano
+        └── lib.rs             # Inicialización y bucles de captura mientras la app está abierta
 ```
 
 ## Requisitos previos

@@ -3,8 +3,9 @@ use std::collections::HashMap;
 use chrono::{DateTime, Duration, Utc};
 use serde_json::Value;
 
-use crate::correlate::{CorrelationContext, Rule, RuleCondition, YamlRule};
-use crate::models::{Event, Finding};
+use crate::correlate::{loader, CorrelationContext, Rule, RuleCondition, YamlRule};
+use crate::db::Database;
+use crate::models::{AppResult, Event, EventFilter, Finding};
 
 /// Ejecuta un conjunto de reglas sobre una ventana de eventos y devuelve los hallazgos.
 pub fn run_rules(events: &[Event], rules: &[Box<dyn Rule>]) -> Vec<Finding> {
@@ -14,6 +15,18 @@ pub fn run_rules(events: &[Event], rules: &[Box<dyn Rule>]) -> Vec<Finding> {
         findings.extend(rule.evaluate(&ctx));
     }
     findings
+}
+
+/// Ejecuta la correlación inicial al arrancar la app.
+/// No falla ni inserta filas si la base de datos aún está vacía.
+pub fn run_startup_correlation(db: &Database) -> AppResult<usize> {
+    let events = db.list_events(&EventFilter::default())?;
+    if events.is_empty() {
+        return Ok(0);
+    }
+    let rules = loader::load_all_rules();
+    let findings = run_rules(&events, &rules);
+    db.insert_findings(&findings)
 }
 
 impl Rule for YamlRule {
@@ -353,5 +366,13 @@ mod tests {
         let ids: Vec<&str> = findings.iter().map(|f| f.rule_id.as_str()).collect();
         assert!(ids.contains(&"crashes_after_install"));
         assert!(ids.contains(&"resource_spikes_cluster"));
+    }
+
+    #[test]
+    fn startup_correlation_succeeds_on_empty_db() {
+        let db = Database::open_in_memory().expect("open empty in-memory db");
+        let inserted = run_startup_correlation(&db).expect("startup correlation should succeed");
+        assert_eq!(inserted, 0);
+        assert!(db.list_findings(None, None).expect("list findings").is_empty());
     }
 }

@@ -5,9 +5,10 @@ pub mod db;
 pub mod models;
 pub mod report;
 
+use std::thread;
 use std::time::Duration;
 
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::db::Database;
 
@@ -25,6 +26,20 @@ pub fn run() {
             let db = Database::open(&db_path)?;
 
             collectors::start_background_daemon(db.clone(), EVENTS_INTERVAL, RESOURCES_INTERVAL);
+
+            let startup_db = db.clone();
+            let app_handle = app.handle().clone();
+            thread::Builder::new()
+                .name("caja-negra-startup-correlation".into())
+                .spawn(move || match correlate::engine::run_startup_correlation(&startup_db) {
+                    Ok(count) => {
+                        let _ = app_handle.emit("correlation-finished", count);
+                    }
+                    Err(err) => {
+                        eprintln!("[caja-negra correlation] error al iniciar: {err}");
+                    }
+                })?;
+
             app.manage(db);
             Ok(())
         })
